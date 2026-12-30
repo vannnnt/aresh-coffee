@@ -1172,9 +1172,16 @@ async function hapusBahan(id) {
       const d = new Date(); d.setDate(d.getDate() - i);
       const iso = d.toISOString().slice(0, 10);
       labels.push(d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
-      dataMasuk.push(dbKas.filter(k => k.jenis === "masuk" && k.created_at.slice(0, 10) === iso).reduce((s, x) => s + Number(x.nominal), 0));
-      dataKeluar.push(dbKas.filter(k => k.jenis === "keluar" && k.created_at.slice(0, 10) === iso).reduce((s, x) => s + Number(x.nominal), 0));
-    }
+     dataMasuk.push(
+        dbKas
+          .filter(k => k.jenis === "masuk" && k.created_at.slice(0, 10) === iso)
+          .reduce((s, x) => s + Number(x.nominal), 0)
+      );
+      dataKeluar.push(
+        dbKas
+          .filter(k => k.jenis === "keluar" && k.kategori !== "Batal Transaksi" && k.created_at.slice(0, 10) === iso)
+          .reduce((s, x) => s + Number(x.nominal), 0)
+      );
     const ctx = document.getElementById("grafikKas").getContext("2d");
     if (chartInstance) chartInstance.destroy();
     chartInstance = new Chart(ctx, {
