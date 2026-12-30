@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#3e2723" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Aresh Area Coffee</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #6f4e37;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1120;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #d4a373;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; font-size: 16px; transition: background 0.2s, color 0.2s; }
+
+    header {
+      background: var(--surface); padding: 14px 16px; position: sticky; top: 0; z-index: 20;
+      border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      box-shadow: var(--shadow);
+    }
+    .brand { font-weight: 800; font-size: 18px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warning); display: inline-block; }
+    .dot.live { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .petugas-input {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; width: 92px; text-align: center;
+    }
+    .theme-btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      width: 38px; height: 38px; border-radius: 10px; font-size: 18px; cursor: pointer;
+    }
+
+    main { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .saldo-card {
+      background: linear-gradient(135deg, #4e342e 0%, #6f4e37 100%);
+      color: #fff; border-radius: 18px; padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow);
+    }
+    .saldo-label { font-size: 14px; opacity: 0.9; font-weight: 600; }
+    .saldo-val { font-size: 32px; font-weight: 800; margin: 6px 0 14px; letter-spacing: -0.5px; }
+    .saldo-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .saldo-pill { background: rgba(255,255,255,0.16); padding: 10px 12px; border-radius: 12px; }
+    .saldo-pill small { display: block; font-size: 12px; opacity: 0.9; margin-bottom: 2px; }
+    .saldo-pill b { font-size: 16px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow);
+    }
+    .card-title { font-size: 17px; font-weight: 800; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+
+    .sub-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .sub-tab {
+      background: var(--surface); border: 2px solid var(--border); color: var(--muted);
+      padding: 12px; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .sub-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    [data-theme="dark"] .sub-tab.active { color: #0f172a; }
+
+    .filter-chips { display: flex; gap: 8px; margin: 10px 0 12px; }
+    .f-chip {
+      background: var(--surface-2); border: 2px solid var(--border); color: var(--muted);
+      padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .f-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    [data-theme="dark"] .f-chip.active { color: #0f172a; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-produk { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .produk-btn {
+      background: var(--surface-2); border: 2px solid var(--border); border-radius: 14px; padding: 10px;
+      text-align: left; color: var(--text); cursor: pointer; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .produk-btn:active { transform: scale(0.97); border-color: var(--accent); }
+    .p-img {
+      width: 100%; height: 105px; object-fit: cover; border-radius: 10px;
+      background: var(--border); margin-bottom: 8px; display: flex; align-items: center; justify-content: center;
+      font-size: 32px;
+    }
+    .produk-btn .p-nama { font-weight: 800; font-size: 16px; margin-bottom: 3px; line-height: 1.25; }
+    .produk-btn .p-harga { color: var(--accent); font-weight: 800; font-size: 17px; }
+    .produk-btn .p-stok { font-size: 13px; color: var(--muted); margin-top: 4px; font-weight: 600; }
+    .produk-btn .p-stok.low { color: var(--danger); font-weight: 800; }
+
+    .badge { font-size: 11px; padding: 3px 7px; border-radius: 6px; font-weight: 800; display: inline-block; margin-bottom: 4px; }
+    .badge-seduh { background: rgba(217,119,6,0.2); color: var(--warning); }
+    .badge-satuan { background: rgba(111,78,55,0.18); color: var(--accent); }
+    .badge-rugi { background: rgba(220,38,38,0.2); color: var(--danger); }
+    .badge-ok { background: rgba(22,163,74,0.2); color: var(--success); }
+
+    label { display: block; font-size: 14px; font-weight: 700; color: var(--muted); margin: 10px 0 5px; }
+    input, select {
+      width: 100%; background: var(--surface-2); border: 2px solid var(--border); color: var(--text);
+      padding: 12px; border-radius: 12px; font-size: 16px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .btn {
+      background: var(--accent); color: #fff; border: none; padding: 13px 16px;
+      border-radius: 12px; font-weight: 800; font-size: 16px; cursor: pointer; width: 100%;
+    }
+    [data-theme="dark"] .btn { color: #0f172a; }
+    .btn-success { background: var(--success); color: #fff !important; }
+    .btn-danger { background: rgba(220,38,38,0.15); color: var(--danger); border: 2px solid var(--danger); }
+    .btn-ghost { background: var(--surface-2); color: var(--text) !important; border: 2px solid var(--border); }
+    .btn-sm { padding: 8px 12px; font-size: 13px; width: auto; border-radius: 9px; }
+
+    .pay-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .pay-btn {
+      background: var(--surface-2); border: 2px solid var(--border); color: var(--text);
+      padding: 12px 6px; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .pay-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    [data-theme="dark"] .pay-btn.active { color: #0f172a; }
+
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .chip {
+      background: var(--surface-2); border: 2px solid var(--border); color: var(--text);
+      padding: 9px 14px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 12px; background: var(--surface-2); border-radius: 12px; margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+    .list-thumb { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--border); }
+    .list-item .info { flex: 1; min-width: 0; }
+    .list-item .title { font-weight: 800; font-size: 16px; }
+    .list-item .sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .qty-ctrl { display: flex; align-items: center; gap: 8px; }
+    .qty-ctrl button { width: 36px; height: 36px; border-radius: 10px; border: 2px solid var(--border); background: var(--surface); color: var(--text); font-size: 18px; font-weight: 800; cursor: pointer; }
+
+    .rekom-box {
+      background: rgba(111,78,55,0.1); border: 2px solid rgba(111,78,55,0.35);
+      padding: 12px; border-radius: 12px; margin-top: 12px; font-size: 14px; line-height: 1.5;
+    }
+    .rekom-box.rugi { background: rgba(220,38,38,0.12); border-color: var(--danger); color: var(--danger); }
+
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface);
+      border-top: 2px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr);
+      padding: 8px 4px 10px; z-index: 30;
+    }
+    .nav-btn {
+      background: transparent; border: none; color: var(--muted); font-size: 13px; font-weight: 800;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; cursor: pointer;
+    }
+    .nav-btn span.ico { font-size: 22px; }
+    .nav-btn.active { color: var(--accent); }
+
+    #toast {
+      position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+      background: var(--success); color: #fff; font-weight: 800; font-size: 15px;
+      padding: 10px 20px; border-radius: 999px; display: none; z-index: 50; box-shadow: var(--shadow);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="dot" id="connDot"></span>
+    <span>☕ Aresh Area Coffee</span>
+  </div>
+  <div class="header-right">
+    <input class="petugas-input" id="petugasName" placeholder="Nama..." maxlength="14" />
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Ganti Mode Terang/Gelap">🌙</button>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: UTAMA & KASIR ==================== -->
+  <section id="page-kasir" class="page active">
+    <div class="saldo-card">
+      <div class="saldo-label">Saldo Kas Saat Ini</div>
+      <div class="saldo-val" id="heroSaldo">Rp0</div>
+      <div class="saldo-sub">
+        <div class="saldo-pill">
+          <small>Uang Masuk</small>
+          <b id="heroMasuk">Rp0</b>
+        </div>
+        <div class="saldo-pill">
+          <small>Uang Keluar</small>
+          <b id="heroKeluar">Rp0</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Pilih Menu / Barang</div>
+      <input type="text" id="cariProduk" placeholder="Cari kopi, mi, atau barang..." oninput="renderKasir()" />
+      <div class="filter-chips">
+        <button class="f-chip active" id="fcSemua" onclick="setFilterKat('semua')">Semua</button>
+        <button class="f-chip" id="fcSatuan" onclick="setFilterKat('Satuan')">Satuan</button>
+        <button class="f-chip" id="fcSeduh" onclick="setFilterKat('Seduh')">Seduh</button>
+      </div>
+      <div class="grid-produk" id="gridProduk"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Keranjang Belanja</span>
+        <button class="btn btn-danger btn-sm" onclick="clearCart()">Hapus Semua</button>
+      </div>
+      <div id="cartList"></div>
+
+      <div style="border-top:2px solid var(--border); padding-top:12px; margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; font-size:20px; font-weight:800;">
+          <span>Total Bayar</span>
+          <span id="cartTotal" style="color:var(--accent);">Rp0</span>
+        </div>
+
+        <label>Metode Pembayaran</label>
+        <div class="pay-tabs">
+          <button type="button" class="pay-btn active" id="payTunai" onclick="setPayMethod('tunai')">💵 Tunai</button>
+          <button type="button" class="pay-btn" id="payQris" onclick="setPayMethod('qris')">📱 QRIS</button>
+          <button type="button" class="pay-btn" id="payBon" onclick="setPayMethod('bon')">📝 Bon</button>
+        </div>
+
+        <div id="tunaiField">
+          <label>Uang Diterima</label>
+          <input type="number" id="uangBayar" placeholder="0" oninput="hitungKembalian()" />
+          <div class="chips">
+            <button type="button" class="chip" onclick="setUangPas()">Uang Pas</button>
+            <button type="button" class="chip" onclick="setBayar(10000)">10rb</button>
+            <button type="button" class="chip" onclick="setBayar(20000)">20rb</button>
+            <button type="button" class="chip" onclick="setBayar(50000)">50rb</button>
+            <button type="button" class="chip" onclick="setBayar(100000)">100rb</button>
+          </div>
+          <div style="font-size:17px; font-weight:800; margin-bottom:12px;">
+            Kembalian: <span id="teksKembalian" style="color:var(--warning);">Rp0</span>
+          </div>
+        </div>
+
+        <div id="qrisField" style="display:none; background:var(--surface-2); padding:12px; border-radius:12px; text-align:center; margin-bottom:12px; font-size:14px; font-weight:700; color:var(--accent);">
+          Pembayaran QRIS dipilih — uang langsung tercatat masuk sesuai total belanja.
+        </div>
+
+        <div id="bonField" style="display:none; margin-bottom:12px;">
+          <label>Nama Pelanggan (Bon)</label>
+          <input type="text" id="namaPelanggan" placeholder="Contoh: Mas Budi / Bu Siti" />
+        </div>
+
+        <button class="btn btn-success" style="font-size:18px; padding:15px;" onclick="checkout()">Selesaikan Transaksi</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: PRODUK & BAHAN ==================== -->
+  <section id="page-produk" class="page">
+    <div class="sub-tabs">
+      <button class="sub-tab active" id="stProduk" onclick="switchProdukSub('produk')">📦 Menu / Produk</button>
+      <button class="sub-tab" id="stBahan" onclick="switchProdukSub('bahan')">🥤 Bahan & Cup</button>
+    </div>
+
+    <div id="subProduk">
+      <div class="card">
+        <div class="card-title">
+          <span id="formProdukTitle">Tambah Menu / Barang</span>
+          <button class="btn btn-ghost btn-sm" id="btnResetProduk" style="display:none;" onclick="resetFormProduk()">Batal</button>
+        </div>
+        <input type="hidden" id="editProdukId" />
+
+        <label>Nama Menu / Barang</label>
+        <input type="text" id="pNama" placeholder="Contoh: Indomie Goreng / Kopi Hitam" />
+
+        <label>Foto Menu (Opsional — dari Galeri)</label>
+        <input type="file" id="pFotoFile" accept="image/*" onchange="previewFotoProduk(event)" />
+        <img id="pFotoPreview" style="display:none; width:100px; height:100px; object-fit:cover; border-radius:12px; margin-top:8px; border:2px solid var(--border);" />
+
+        <div class="grid-2">
+          <div>
+            <label>Kategori Jualan</label>
+            <select id="pKategori" onchange="toggleKategoriProduk()">
+              <option value="Satuan">Satuan (Bungkus/Sachet)</option>
+              <option value="Seduh">Seduh (Mi / Kopi Jadi)</option>
+            </select>
+          </div>
+          <div>
+            <label>Stok Saat Ini (Sachet/Pcs)</label>
+            <input type="number" id="pStok" value="10" />
+          </div>
+        </div>
+
+        <div id="boxModalJadi">
+          <div style="background:var(--surface-2); padding:10px; border-radius:12px; border:1px solid var(--border); margin-top:10px;">
+            <div style="font-size:13px; font-weight:800; color:var(--accent); margin-bottom:4px;">Hitung Cepat dari Renceng / Pack (Opsional)</div>
+            <div class="grid-2">
+              <div>
+                <label style="margin-top:4px; font-size:12px;">Harga 1 Renceng (Rp)</label>
+                <input type="number" id="pHargaPack" placeholder="15000" oninput="hitungDariPack()" />
+              </div>
+              <div>
+                <label style="margin-top:4px; font-size:12px;">Isi per Renceng (sachet)</label>
+                <input type="number" id="pIsiPack" placeholder="10" oninput="hitungDariPack()" />
+              </div>
+            </div>
+            <label style="margin-top:8px; font-size:12px;">Jumlah Renceng (untuk isi stok otomatis)</label>
+            <input type="number" id="pJmlPack" value="1" placeholder="1" oninput="hitungDariPack()" />
+          </div>
+
+          <label>Harga Modal per 1 Sachet/Pcs (Rp)</label>
+          <input type="number" id="pModal" value="0" oninput="updateUntungInfo()" />
+        </div>
+
+        <div id="boxResepRacikan" style="display:none; background:var(--surface-2); padding:12px; border-radius:12px; border:2px solid var(--border); margin-top:10px;">
+          <div style="font-size:14px; font-weight:800; color:var(--warning); margin-bottom:6px;">
+            Centang Bahan & Kemasan (opsional — Cup, Tutup, Es, Kopi/Mi):
+          </div>
+          <div id="daftarCheckboxBahan"></div>
+          <div style="margin-top:8px; font-size:14px;">
+            Modal dari Bahan: <b id="hppRacikanText" style="color:var(--accent);">Rp0</b>
+          </div>
+        </div>
+
+        <label>Harga Jual per 1 Sachet/Gelas (Rp)</label>
+        <input type="number" id="pJual" value="0" placeholder="Contoh: 5000" oninput="updateUntungInfo()" />
+
+        <div class="rekom-box" id="infoUntungBox">
+          Isi Harga Modal dan Harga Jual untuk cek untung per pcs.
+        </div>
+
+        <button class="btn" style="margin-top:14px;" onclick="simpanProduk()">Simpan Menu</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Daftar Menu (<span id="countProduk">0</span>)</div>
+        <div id="listProduk"></div>
+      </div>
+    </div>
+
+    <div id="subBahan" style="display:none;">
+      <div class="card">
+        <div class="card-title">Tambah Bahan / Kemasan</div>
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+          Isi harga per pack & isinya. Aplikasi otomatis hitung modal per 1 cup/pcs.
+        </p>
+        <label>Nama Bahan / Kemasan</label>
+        <input type="text" id="bNama" placeholder="Contoh: Cup 16oz / Tutup / Sedotan / Kopi" />
+        <div class="grid-2">
+          <div>
+            <label>Harga 1 Pack (Rp)</label>
+            <input type="number" id="bHargaPack" placeholder="15000" />
+          </div>
+          <div>
+            <label>Isi per Pack (pcs)</label>
+            <input type="number" id="bIsiPack" placeholder="50" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>Stok (pcs)</label>
+            <input type="number" id="bStok" placeholder="50" />
+          </div>
+          <div>
+            <label>Satuan</label>
+            <input type="text" id="bSatuan" value="pcs" />
+          </div>
+        </div>
+        <button class="btn" style="margin-top:14px;" onclick="simpanBahan()">Simpan Bahan</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Daftar Bahan & Kemasan</div>
+        <div id="listBahan"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: KAS & GRAFIK ==================== -->
+  <section id="page-laporan" class="page">
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div class="card" style="margin-bottom:0;">
+        <div style="font-size:13px; color:var(--muted); font-weight:700;">Omzet Hari Ini</div>
+        <div style="font-size:20px; font-weight:800; color:var(--accent); margin-top:4px;" id="lapOmzet">Rp0</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="font-size:13px; color:var(--muted); font-weight:700;">Untung Hari Ini</div>
+        <div style="font-size:20px; font-weight:800; color:var(--success); margin-top:4px;" id="lapUntung">Rp0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Catat Uang Belanja / Kulakan</div>
+      <div class="grid-2">
+        <div>
+          <label>Jenis</label>
+          <select id="kJenis">
+            <option value="keluar">Uang Keluar (Belanja)</option>
+            <option value="masuk">Uang Masuk (Modal)</option>
+          </select>
+        </div>
+        <div>
+          <label>Nominal (Rp)</label>
+          <input type="number" id="kNominal" placeholder="50000" />
+        </div>
+      </div>
+      <label>Catatan</label>
+      <input type="text" id="kCatatan" placeholder="Contoh: Beli es batu, kopi & cup" />
+      <button class="btn" style="margin-top:12px;" onclick="simpanKas()">Simpan Catatan Kas</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Grafik 7 Hari (Masuk vs Belanja)</div>
+      <canvas id="grafikKas" height="210"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Backup Data</div>
+      <div class="grid-2">
+        <button class="btn btn-ghost btn-sm" style="width:100%;" onclick="exportBackupJSON()">Backup JSON</button>
+        <button class="btn btn-ghost btn-sm" style="width:100%;" onclick="exportCSV()">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Riwayat Transaksi & Bon</div>
+      <div id="listTransaksi"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Riwayat Uang Masuk & Keluar</div>
+      <div id="listKas"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="openTab('kasir', this)"><span class="ico">☕</span>Kasir</button>
+  <button class="nav-btn" onclick="openTab('produk', this)"><span class="ico">📦</span>Produk</button>
+  <button class="nav-btn" onclick="openTab('laporan', this)"><span class="ico">📊</span>Kas & Grafik</button>
+</nav>
+
+<script>
+  const SUPABASE_URL = "https://idovbqxkktsdliccwrwt.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_cxlUhjHYYKjs_mlfTtUb3w_QiIPKoas";
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let dbProduk = [];
+  let dbBahan = [];
+  let dbTransaksi = [];
+  let dbKas = [];
+  let cart = {};
+  let payMethod = "tunai";
+  let filterKat = "semua";
+  let chartInstance = null;
+  let currentFotoData = "";
+
+  const getFotos = () => JSON.parse(localStorage.getItem("aresh_fotos") || "{}");
+  const saveFoto = (id, dataUrl) => {
+    const f = getFotos();
+    if (dataUrl) f[id] = dataUrl;
+    localStorage.setItem("aresh_fotos", JSON.stringify(f));
+  };
+
+  const rupiah = (n) => "Rp" + Math.round(Number(n) || 0).toLocaleString("id-ID");
+
+  function showToast(msg, isErr = false) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.background = isErr ? "#dc2626" : "#16a34a";
+    t.style.display = "block";
+    setTimeout(() => t.style.display = "none", 2200);
+  }
+
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    document.getElementById("themeBtn").textContent = t === "dark" ? "☀️" : "🌙";
+    localStorage.setItem("aresh_theme", t);
+  }
+  function toggleTheme() {
+    const cur = document.documentElement.getAttribute("data-theme");
+    applyTheme(cur === "dark" ? "light" : "dark");
+    if (document.getElementById("page-laporan").classList.contains("active")) renderGrafik();
+  }
+  applyTheme(localStorage.getItem("aresh_theme") || "light");
+
+  const petugasInput = document.getElementById("petugasName");
+  petugasInput.value = localStorage.getItem("aresh_petugas") || "Devan";
+  petugasInput.addEventListener("input", () => localStorage.setItem("aresh_petugas", petugasInput.value.trim()));
+  const getPetugas = () => petugasInput.value.trim() || "Kasir";
+
+  function openTab(name, btn) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    document.getElementById("page-" + name).classList.add("active");
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (name === "laporan") renderGrafik();
+  }
+
+  function switchProdukSub(sub) {
+    document.getElementById("subProduk").style.display = sub === "produk" ? "block" : "none";
+    document.getElementById("subBahan").style.display = sub === "bahan" ? "block" : "none";
+    document.getElementById("stProduk").classList.toggle("active", sub === "produk");
+    document.getElementById("stBahan").classList.toggle("active", sub === "bahan");
+  }
+
+  function setFilterKat(kat) {
+    filterKat = kat;
+    document.getElementById("fcSemua").classList.toggle("active", kat === "semua");
+    document.getElementById("fcSatuan").classList.toggle("active", kat === "Satuan");
+    document.getElementById("fcSeduh").classList.toggle("active", kat === "Seduh");
+    renderKasir();
+  }
+
+  function previewFotoProduk(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const max = 260;
+        const scale = Math.min(max / img.width, max / img.height, 1);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        currentFotoData = canvas.toDataURL("image/jpeg", 0.72);
+        const prev = document.getElementById("pFotoPreview");
+        prev.src = currentFotoData;
+        prev.style.display = "block";
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function loadAll() {
+    try {
+      const [p, b, t, k] = await Promise.all([
+        sb.from("produk").select("*").order("nama"),
+        sb.from("bahan_racikan").select("*").order("nama"),
+        sb.from("transaksi").select("*").order("created_at", { ascending: false }).limit(200),
+        sb.from("arus_kas").select("*").order("created_at", { ascending: false }).limit(200)
+      ]);
+      if (p.error) console.error("Error load produk:", p.error);
+      dbProduk = p.data || [];
+      dbBahan = b.data || [];
+      dbTransaksi = t.data || [];
+      dbKas = k.data || [];
+
+      document.getElementById("connDot").classList.add("live");
+      renderKasir();
+      renderProduk();
+      renderBahan();
+      renderCheckboxBahan();
+      renderKasAndSaldo();
+      renderLaporan();
+    } catch (e) {
+      document.getElementById("connDot").classList.remove("live");
+      showToast("Gagal konek ke Supabase", true);
+    }
+  }
+
+  function setupRealtime() {
+    sb.channel("aresh-realtime")
+      .on("postgres_changes", { event: "*", schema: "public" }, () => loadAll())
+      .subscribe();
+  }
+
+  // ================= KASIR =================
+  function setPayMethod(m) {
+    payMethod = m;
+    document.getElementById("payTunai").classList.toggle("active", m === "tunai");
+    document.getElementById("payQris").classList.toggle("active", m === "qris");
+    document.getElementById("payBon").classList.toggle("active", m === "bon");
+    document.getElementById("tunaiField").style.display = m === "tunai" ? "block" : "none";
+    document.getElementById("qrisField").style.display = m === "qris" ? "block" : "none";
+    document.getElementById("bonField").style.display = m === "bon" ? "block" : "none";
+  }
+
+  function renderKasir() {
+    const q = document.getElementById("cariProduk").value.toLowerCase();
+    const fotos = getFotos();
+    const grid = document.getElementById("gridProduk");
+    const filtered = dbProduk.filter(p => {
+      if (p.aktif === false) return false;
+      if (!p.nama.toLowerCase().includes(q)) return false;
+      if (filterKat === "semua") return true;
+      const kat = p.kategori || (p.tipe === "racikan" ? "Seduh" : "Satuan");
+      return kat === filterKat;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1; color:var(--muted); text-align:center; padding:14px;">Belum ada menu di kategori ini. Tambah di tab <b>Produk</b>.</div>`;
+    } else {
+      grid.innerHTML = filtered.map(p => {
+        const low = p.stok <= (p.stok_min || 5);
+        const kat = p.kategori || (p.tipe === "racikan" ? "Seduh" : "Satuan");
+        const imgHtml = fotos[p.id]
+          ? `<img class="p-img" src="${fotos[p.id]}" alt="${p.nama}" />`
+          : `<div class="p-img">${kat === "Seduh" ? "☕" : "📦"}</div>`;
+        return `
+          <button class="produk-btn" onclick="addCart('${p.id}')">
+            ${imgHtml}
+            <span class="badge ${kat === "Seduh" ? "badge-seduh" : "badge-satuan"}">${kat}</span>
+            <div class="p-nama">${p.nama}</div>
+            <div class="p-harga">${rupiah(p.harga_jual)}</div>
+            <div class="p-stok ${low ? "low" : ""}">Stok: ${p.stok}${low ? " (Menipis)" : ""}</div>
+          </button>`;
+      }).join("");
+    }
+    renderCart();
+  }
+
+  function addCart(id) { cart[id] = (cart[id] || 0) + 1; renderCart(); }
+  function changeCart(id, d) { cart[id] = (cart[id] || 0) + d; if (cart[id] <= 0) delete cart[id]; renderCart(); }
+  function clearCart() { cart = {}; renderCart(); }
+
+  function renderCart() {
+    const list = document.getElementById("cartList");
+    const ids = Object.keys(cart);
+    let total = 0;
+    if (!ids.length) {
+      list.innerHTML = `<div style="color:var(--muted); text-align:center; padding:10px;">Belum ada barang dipilih.</div>`;
+    } else {
+      list.innerHTML = ids.map(id => {
+        const p = dbProduk.find(x => x.id === id);
+        if (!p) return "";
+        const qty = cart[id];
+        total += p.harga_jual * qty;
+        return `
+          <div class="list-item">
+            <div class="info">
+              <div class="title">${p.nama}</div>
+              <div class="sub">${rupiah(p.harga_jual)} × ${qty} = <b>${rupiah(p.harga_jual * qty)}</b></div>
+            </div>
+            <div class="qty-ctrl">
+              <button onclick="changeCart('${id}', -1)">-</button>
+              <b style="font-size:17px;">${qty}</b>
+              <button onclick="changeCart('${id}', 1)">+</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+    document.getElementById("cartTotal").textContent = rupiah(total);
+    hitungKembalian();
+  }
+
+  function getCartTotal() {
+    return Object.keys(cart).reduce((sum, id) => {
+      const p = dbProduk.find(x => x.id === id);
+      return sum + (p ? p.harga_jual * cart[id] : 0);
+    }, 0);
+  }
+  function setUangPas() { document.getElementById("uangBayar").value = getCartTotal(); hitungKembalian(); }
+  function setBayar(n) { document.getElementById("uangBayar").value = n; hitungKembalian(); }
+  function hitungKembalian() {
+    const total = getCartTotal();
+    const bayar = Number(document.getElementById("uangBayar").value) || 0;
+    const kembali = bayar - total;
+    const el = document.getElementById("teksKembalian");
+    el.textContent = kembali >= 0 ? rupiah(kembali) : "Kurang " + rupiah(-kembali);
+    el.style.color = kembali >= 0 ? "var(--warning)" : "var(--danger)";
+  }
+
+  async function checkout() {
+    const ids = Object.keys(cart);
+    if (!ids.length) return showToast("Keranjang masih kosong!", true);
+
+    const namaPelanggan = document.getElementById("namaPelanggan").value.trim();
+    let totalOmzet = 0, totalModal = 0;
+    const items = [];
+
+    for (const id of ids) {
+      const p = dbProduk.find(x => x.id === id);
+      if (!p) continue;
+      const qty = cart[id];
+      totalOmzet += p.harga_jual * qty;
+      totalModal += p.harga_modal * qty;
+      items.push({ id: p.id, nama: p.nama, qty, harga_jual: p.harga_jual, harga_modal: p.harga_modal });
+
+      await sb.from("produk").update({ stok: Math.max(0, p.stok - qty) }).eq("id", p.id);
+      if (p.tipe === "racikan" && Array.isArray(p.resep)) {
+        for (const r of p.resep) {
+          const b = dbBahan.find(x => x.id === r.id);
+          if (b) await sb.from("bahan_racikan").update({ stok: Math.max(0, Number(b.stok) - qty) }).eq("id", b.id);
+        }
+      }
+    }
+
+    const status = payMethod === "bon" ? "bon" : "lunas";
+    const bayar = payMethod === "bon" ? 0 : (payMethod === "qris" ? totalOmzet : (Number(document.getElementById("uangBayar").value) || totalOmzet));
+    const kembalian = payMethod === "tunai" ? Math.max(0, bayar - totalOmzet) : 0;
+
+    const txRes = await sb.from("transaksi").insert({
+      items,
+      total_omzet: totalOmzet,
+      total_modal: totalModal,
+      untung_bersih: totalOmzet - totalModal,
+      bayar,
+      kembalian,
+      status,
+      nama_pelanggan: payMethod === "bon" ? (namaPelanggan || "Pelanggan") : (payMethod === "qris" ? "QRIS" : "Tunai"),
+      input_oleh: getPetugas()
+    });
+    if (txRes.error) {
+      alert("Gagal simpan transaksi:\n" + txRes.error.message);
+      return showToast("Gagal simpan transaksi!", true);
+    }
+
+    if (status === "lunas") {
+      await sb.from("arus_kas").insert({
+        jenis: "masuk",
+        kategori: payMethod === "qris" ? "Kasir (QRIS)" : "Kasir (Tunai)",
+        nominal: totalOmzet,
+        catatan: items.map(i => `${i.nama} (${i.qty})`).join(", "),
+        input_oleh: getPetugas()
+      });
+    }
+
+    cart = {};
+    document.getElementById("uangBayar").value = "";
+    document.getElementById("namaPelanggan").value = "";
+    showToast("Transaksi berhasil!");
+    loadAll();
+  }
+
+  // ================= BAHAN & KEMASAN =================
+  async function simpanBahan() {
+    const nama = document.getElementById("bNama").value.trim();
+    const harga_pack = Number(document.getElementById("bHargaPack").value) || 0;
+    const isi_pack = Number(document.getElementById("bIsiPack").value) || 1;
+    const stok = Number(document.getElementById("bStok").value) || 0;
+    const satuan = document.getElementById("bSatuan").value.trim() || "pcs";
+    if (!nama || harga_pack <= 0) return showToast("Isi nama & harga bahan!", true);
+
+    const res = await sb.from("bahan_racikan").insert({ nama, harga_pack, isi_pack, stok, satuan });
+    if (res.error) {
+      alert("Gagal simpan bahan:\n" + res.error.message);
+      return showToast("Gagal simpan bahan!", true);
+    }
+    document.getElementById("bNama").value = "";
+    document.getElementById("bHargaPack").value = "";
+    document.getElementById("bIsiPack").value = "";
+    document.getElementById("bStok").value = "";
+    showToast("Bahan tersimpan!");
+    loadAll();
+  }
+
+  function renderBahan() {
+    const el = document.getElementById("listBahan");
+    el.innerHTML = dbBahan.map(b => `
+      <div class="list-item">
+        <div class="info">
+          <div class="title">${b.nama}</div>
+          <div class="sub">${rupiah(b.harga_pack)} / ${b.isi_pack} ${b.satuan} → <b>${rupiah(b.harga_satuan)}/${b.satuan}</b> • Stok: ${b.stok}</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="hapusBahan('${b.id}')">Hapus</button>
+      </div>
+    `).join("") || `<div style="color:var(--muted);">Belum ada bahan/kemasan.</div>`;
+  }
+
+  async function hapusBahan(id) {
+    if (!confirm("Hapus bahan ini?")) return;
+    await sb.from("bahan_racikan").delete().eq("id", id);
+    loadAll();
+  }
+
+  // ================= PRODUK (SATUAN / SEDUH) =================
+  function toggleKategoriProduk() {
+    const isSeduh = document.getElementById("pKategori").value === "Seduh";
+    document.getElementById("boxResepRacikan").style.display = isSeduh ? "block" : "none";
+    updateUntungInfo();
+  }
+
+  function renderCheckboxBahan() {
+    const el = document.getElementById("daftarCheckboxBahan");
+    el.innerHTML = dbBahan.map(b => `
+      <label style="display:flex; align-items:center; gap:10px; margin:8px 0; color:var(--text); cursor:pointer;">
+        <input type="checkbox" class="cb-bahan" value="${b.id}" data-harga="${b.harga_satuan}" style="width:20px; height:20px;" onchange="updateUntungInfo()" />
+        <span>${b.nama} (${rupiah(b.harga_satuan)})</span>
+      </label>
+    `).join("") || `<div style="color:var(--muted); font-size:13px;">Tambah bahan dulu di menu <b>Bahan & Cup</b> (opsional).</div>`;
+  }
+
+  function hitungDariPack() {
+    const hargaPack = Number(document.getElementById("pHargaPack").value) || 0;
+    const isiPack = Number(document.getElementById("pIsiPack").value) || 0;
+    const jmlPack = Number(document.getElementById("pJmlPack").value) || 1;
+
+    if (hargaPack > 0 && isiPack > 0) {
+      document.getElementById("pModal").value = Math.round(hargaPack / isiPack);
+      document.getElementById("pStok").value = isiPack * jmlPack;
+    }
+    updateUntungInfo();
+  }
+
+  function getModalProdukForm() {
+    const isSeduh = document.getElementById("pKategori").value === "Seduh";
+    const manualModal = Number(document.getElementById("pModal").value) || 0;
+    if (isSeduh) {
+      let totalBahan = 0;
+      document.querySelectorAll(".cb-bahan:checked").forEach(cb => totalBahan += Number(cb.dataset.harga) || 0);
+      document.getElementById("hppRacikanText").textContent = rupiah(totalBahan);
+      return Math.round(manualModal + totalBahan);
+    }
+    return manualModal;
+  }
+
+  function updateUntungInfo() {
+    const modal = getModalProdukForm();
+    const jual = Number(document.getElementById("pJual").value) || 0;
+    const box = document.getElementById("infoUntungBox");
+
+    if (jual <= 0) {
+      box.className = "rekom-box";
+      box.innerHTML = `Modal: <b>${rupiah(modal)}</b> • Isi Harga Jual untuk melihat untung per pcs.`;
+      return;
+    }
+    const untung = jual - modal;
+    if (untung < 0) {
+      box.className = "rekom-box rugi";
+      box.innerHTML = `⚠️ <b>RUGI ${rupiah(-untung)}/pcs!</b> Harga jual (${rupiah(jual)}) di bawah modal (${rupiah(modal)}).`;
+    } else {
+      box.className = "rekom-box";
+      box.innerHTML = `Modal: <b>${rupiah(modal)}</b> • Harga Jual: <b>${rupiah(jual)}</b><br>Untung bersih: <b style="color:var(--success);">${rupiah(untung)} / pcs</b>`;
+    }
+  }
+
+  async function simpanProduk() {
+    const id = document.getElementById("editProdukId").value;
+    const nama = document.getElementById("pNama").value.trim();
+    const kategori = document.getElementById("pKategori").value;
+    const tipe = kategori === "Seduh" ? "racikan" : "jadi";
+    const harga_modal = getModalProdukForm();
+    const harga_jual = Number(document.getElementById("pJual").value) || 0;
+    const stok = Number(document.getElementById("pStok").value) || 0;
+    const resep = kategori === "Seduh" ? [...document.querySelectorAll(".cb-bahan:checked")].map(cb => ({ id: cb.value })) : [];
+
+    if (!nama) return showToast("Nama menu wajib diisi!", true);
+    if (harga_jual <= 0) return showToast("Harga jual wajib diisi!", true);
+
+    const payload = { nama, tipe, kategori, harga_modal, harga_jual, stok, stok_min: 5, resep };
+    let res;
+    if (id) {
+      res = await sb.from("produk").update(payload).eq("id", id);
+    } else {
+      res = await sb.from("produk").insert(payload).select().single();
+    }
+
+    if (res.error) {
+      console.error("Error simpan produk:", res.error);
+      alert("Gagal menyimpan menu ke Supabase:\n" + res.error.message);
+      return showToast("Gagal simpan menu!", true);
+    }
+
+    const savedId = id || (res.data && res.data.id);
+    if (savedId && currentFotoData) saveFoto(savedId, currentFotoData);
+
+    showToast(id ? "Menu diperbarui!" : "Menu ditambahkan!");
+    resetFormProduk();
+    loadAll();
+  }
+
+  function editProduk(id) {
+    const p = dbProduk.find(x => x.id === id);
+    if (!p) return;
+    document.getElementById("editProdukId").value = p.id;
+    document.getElementById("formProdukTitle").textContent = "Edit: " + p.nama;
+    document.getElementById("btnResetProduk").style.display = "inline-block";
+    document.getElementById("pNama").value = p.nama;
+    document.getElementById("pKategori").value = p.kategori || (p.tipe === "racikan" ? "Seduh" : "Satuan");
+    document.getElementById("pModal").value = p.harga_modal || 0;
+    document.getElementById("pJual").value = p.harga_jual || 0;
+    document.getElementById("pStok").value = p.stok || 0;
+    const f = getFotos()[p.id];
+    const prev = document.getElementById("pFotoPreview");
+    if (f) { prev.src = f; prev.style.display = "block"; } else { prev.style.display = "none"; }
+    toggleKategoriProduk();
+    if (Array.isArray(p.resep)) {
+      const rIds = p.resep.map(r => r.id);
+      document.querySelectorAll(".cb-bahan").forEach(cb => cb.checked = rIds.includes(cb.value));
+    }
+    updateUntungInfo();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function resetFormProduk() {
+    document.getElementById("editProdukId").value = "";
+    document.getElementById("formProdukTitle").textContent = "Tambah Menu / Barang";
+    document.getElementById("btnResetProduk").style.display = "none";
+    document.getElementById("pNama").value = "";
+    document.getElementById("pHargaPack").value = "";
+    document.getElementById("pIsiPack").value = "";
+    document.getElementById("pJmlPack").value = "1";
+    document.getElementById("pModal").value = "0";
+    document.getElementById("pJual").value = "0";
+    document.getElementById("pStok").value = "10";
+    document.getElementById("pFotoFile").value = "";
+    document.getElementById("pFotoPreview").style.display = "none";
+    currentFotoData = "";
+    document.querySelectorAll(".cb-bahan").forEach(cb => cb.checked = false);
+    updateUntungInfo();
+  }
+
+  function renderProduk() {
+    document.getElementById("countProduk").textContent = dbProduk.length;
+    const fotos = getFotos();
+    document.getElementById("listProduk").innerHTML = dbProduk.map(p => {
+      const kat = p.kategori || (p.tipe === "racikan" ? "Seduh" : "Satuan");
+      const rugi = p.harga_jual < p.harga_modal;
+      const thumb = fotos[p.id] ? `<img class="list-thumb" src="${fotos[p.id]}" />` : `<div class="list-thumb" style="display:flex;align-items:center;justify-content:center;font-size:22px;">${kat === "Seduh" ? "☕" : "📦"}</div>`;
+      return `
+        <div class="list-item">
+          ${thumb}
+          <div class="info">
+            <div class="title">${p.nama} <span class="badge ${kat === "Seduh" ? "badge-seduh" : "badge-satuan"}">${kat}</span> ${rugi ? `<span class="badge badge-rugi">RUGI</span>` : ""}</div>
+            <div class="sub">Modal: ${rupiah(p.harga_modal)} • Jual: <b>${rupiah(p.harga_jual)}</b> • Stok: ${p.stok}</div>
+          </div>
+          <div class="qty-ctrl">
+            <button style="width:auto; padding:0 10px; font-size:13px;" onclick="editProduk('${p.id}')">Edit</button>
+            <button style="width:auto; padding:0 10px; font-size:13px; color:var(--danger);" onclick="hapusProduk('${p.id}')">Hapus</button>
+          </div>
+        </div>`;
+    }).join("") || `<div style="color:var(--muted);">Belum ada produk.</div>`;
+  }
+
+  async function hapusProduk(id) {
+    if (!confirm("Hapus menu ini?")) return;
+    await sb.from("produk").delete().eq("id", id);
+    loadAll();
+  }
+
+  // ================= SALDO, KAS & GRAFIK =================
+  async function simpanKas() {
+    const jenis = document.getElementById("kJenis").value;
+    const nominal = Number(document.getElementById("kNominal").value) || 0;
+    const catatan = document.getElementById("kCatatan").value.trim();
+    if (nominal <= 0) return showToast("Nominal harus lebih dari 0!", true);
+
+    const res = await sb.from("arus_kas").insert({ jenis, kategori: jenis === "keluar" ? "Belanja/Kulakan" : "Modal Masuk", nominal, catatan, input_oleh: getPetugas() });
+    if (res.error) {
+      alert("Gagal simpan kas:\n" + res.error.message);
+      return showToast("Gagal simpan kas!", true);
+    }
+    document.getElementById("kNominal").value = "";
+    document.getElementById("kCatatan").value = "";
+    showToast("Catatan kas tersimpan!");
+    loadAll();
+  }
+
+  function renderKasAndSaldo() {
+    let masuk = 0, keluar = 0;
+    dbKas.forEach(k => k.jenis === "masuk" ? masuk += Number(k.nominal) : keluar += Number(k.nominal));
+    document.getElementById("heroSaldo").textContent = rupiah(masuk - keluar);
+    document.getElementById("heroMasuk").textContent = rupiah(masuk);
+    document.getElementById("heroKeluar").textContent = rupiah(keluar);
+
+    document.getElementById("listKas").innerHTML = dbKas.slice(0, 30).map(k => `
+      <div class="list-item">
+        <div class="info">
+          <div class="title">${k.kategori} <small style="color:var(--muted);">(${k.input_oleh})</small></div>
+          <div class="sub">${k.catatan || "-"} • ${new Date(k.created_at).toLocaleString("id-ID")}</div>
+        </div>
+        <div style="font-weight:800; font-size:15px; color:${k.jenis === 'masuk' ? 'var(--success)' : 'var(--danger)'};">
+          ${k.jenis === 'masuk' ? '+' : '-'}${rupiah(k.nominal)}
+        </div>
+      </div>
+    `).join("") || `<div style="color:var(--muted);">Belum ada catatan kas.</div>`;
+  }
+
+  function renderLaporan() {
+    const today = new Date().toISOString().slice(0, 10);
+    let omzet = 0, untung = 0;
+    dbTransaksi.forEach(t => {
+      if (!t.dibatalkan && t.created_at.slice(0, 10) === today) {
+        omzet += Number(t.total_omzet);
+        untung += Number(t.untung_bersih);
+      }
+    });
+    document.getElementById("lapOmzet").textContent = rupiah(omzet);
+    document.getElementById("lapUntung").textContent = rupiah(untung);
+
+    document.getElementById("listTransaksi").innerHTML = dbTransaksi.slice(0, 30).map(t => `
+      <div class="list-item">
+        <div class="info">
+          <div class="title">
+            ${rupiah(t.total_omzet)}
+            <span class="badge ${t.status === 'bon' ? 'badge-rugi' : 'badge-ok'}">${t.status === 'bon' ? 'BON' : (t.nama_pelanggan || 'LUNAS')}</span>
+          </div>
+          <div class="sub">Untung: ${rupiah(t.untung_bersih)} • Oleh: ${t.input_oleh}</div>
+        <div style="display:flex; gap:6px;">
+          ${t.status === 'bon' ? `<button class="btn btn-success btn-sm" onclick="lunasiBon('${t.id}', ${t.total_omzet})">Lunasi</button>` : ''}
+          <button class="btn btn-danger btn-sm" onclick="hapusTransaksi('${t.id}')">Hapus</button>
+        </div>
+    `).join("") || `<div style="color:var(--muted);">Belum ada transaksi.</div>`;
+  }
+
+  async function lunasiBon(id, nominal) {
+    await sb.from("transaksi").update({ status: "lunas", bayar: nominal }).eq("id", id);
+    await sb.from("arus_kas").insert({ jenis: "masuk", kategori: "Pelunasan Bon", nominal, catatan: "Pelunasan", input_oleh: getPetugas() });
+    showToast("Bon dilunasi!");
+    loadAll();
+  }
+  async function hapusTransaksi(id) {
+    const t = dbTransaksi.find(x => x.id === id);
+    if (!t) return;
+    if (!confirm(`Hapus transaksi ${rupiah(t.total_omzet)}? Stok & saldo kas akan dikembalikan.`)) return;
+
+    // 1. Kembalikan stok produk (dan bahan jika kategori Seduh)
+    if (Array.isArray(t.items)) {
+      for (const item of t.items) {
+        const p = dbProduk.find(x => x.id === item.id);
+        if (p) {
+          await sb.from("produk").update({ stok: Number(p.stok) + Number(item.qty) }).eq("id", p.id);
+          if (p.tipe === "racikan" && Array.isArray(p.resep)) {
+            for (const r of p.resep) {
+              const b = dbBahan.find(x => x.id === r.id);
+              if (b) await sb.from("bahan_racikan").update({ stok: Number(b.stok) + Number(item.qty) }).eq("id", b.id);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Catat pengembalian kas jika transaksi sudah lunas (agar saldo akurat)
+    if (t.status === "lunas") {
+      await sb.from("arus_kas").insert({
+        jenis: "keluar",
+        kategori: "Batal Transaksi",
+        nominal: t.total_omzet,
+        catatan: "Hapus transaksi salah input",
+        input_oleh: getPetugas()
+      });
+    }
+
+    // 3. Hapus transaksi dari database
+    await sb.from("transaksi").delete().eq("id", id);
+    showToast("Transaksi dihapus & stok kembali!");
+    loadAll();
+  }
+
+  function renderGrafik() {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const textCol = isDark ? "#f8fafc" : "#0f172a";
+    const gridCol = isDark ? "#334155" : "#e2e8f0";
+    const labels = [], dataMasuk = [], dataKeluar = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const iso = d.toISOString().slice(0, 10);
+      labels.push(d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
+      dataMasuk.push(dbKas.filter(k => k.jenis === "masuk" && k.created_at.slice(0, 10) === iso).reduce((s, x) => s + Number(x.nominal), 0));
+      dataKeluar.push(dbKas.filter(k => k.jenis === "keluar" && k.created_at.slice(0, 10) === iso).reduce((s, x) => s + Number(x.nominal), 0));
+    }
+    const ctx = document.getElementById("grafikKas").getContext("2d");
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { label: "Uang Masuk", data: dataMasuk, backgroundColor: "#16a34a", borderRadius: 6 },
+          { label: "Belanja", data: dataKeluar, backgroundColor: "#dc2626", borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: textCol, font: { size: 13, weight: "bold" } } } },
+        scales: {
+          x: { ticks: { color: textCol }, grid: { display: false } },
+          y: { ticks: { color: textCol }, grid: { color: gridCol } }
+        }
+      }
+    });
+  }
+
+  function exportBackupJSON() {
+    const blob = new Blob([JSON.stringify({ produk: dbProduk, bahan: dbBahan, transaksi: dbTransaksi, kas: dbKas }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `backup-aresh-coffee-${new Date().toISOString().slice(0,10)}.json`; a.click();
+  }
+  function exportCSV() {
+    const rows = [["Tanggal", "Jenis", "Kategori", "Nominal", "Catatan", "Petugas"]];
+    dbKas.forEach(k => rows.push([k.created_at, k.jenis, k.kategori, k.nominal, (k.catatan || "").replace(/,/g, " "), k.input_oleh]));
+    const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `kas-aresh-coffee-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  }
+
+  loadAll();
+  setupRealtime();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>
