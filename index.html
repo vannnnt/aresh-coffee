@@ -459,7 +459,32 @@
     </div>
 
     <div class="card">
-      <div class="card-title">Grafik 7 Hari (Masuk vs Belanja)</div>
+      <div class="card-title" style="flex-wrap:wrap; gap:8px;">
+        <span id="grafikTitle">Grafik Kas</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="f-chip active" id="gmMinggu" style="padding:5px 10px; font-size:12px;" onclick="setGrafikMode('minggu')">Mingguan</button>
+          <button class="f-chip" id="gmBulan" style="padding:5px 10px; font-size:12px;" onclick="setGrafikMode('bulan')">Bulanan</button>
+          <button class="f-chip" id="gmKustom" style="padding:5px 10px; font-size:12px;" onclick="setGrafikMode('kustom')">Kustom</button>
+        </div>
+      </div>
+
+      <div id="wrapPilihBulan" style="display:none; margin-bottom:10px;">
+        <input type="month" id="pilihBulanGrafik" onchange="renderGrafik()" style="padding:8px 12px; font-size:14px;" />
+      </div>
+
+      <div id="wrapPilihKustom" style="display:none; margin-bottom:10px;">
+        <div class="grid-2">
+          <div>
+            <label style="margin-top:0; font-size:12px;">Dari Tanggal</label>
+            <input type="date" id="tglMulaiGrafik" onchange="syncTanggalKustom('mulai')" style="padding:8px 10px; font-size:14px;" />
+          </div>
+          <div>
+            <label style="margin-top:0; font-size:12px;">Sampai Tanggal</label>
+            <input type="date" id="tglAkhirGrafik" onchange="renderGrafik()" style="padding:8px 10px; font-size:14px;" />
+          </div>
+        </div>
+      </div>
+
       <canvas id="grafikKas" height="210"></canvas>
     </div>
 
@@ -1131,15 +1156,95 @@
     loadAll();
   }
 
+let grafikMode = "minggu";
+
+  function setGrafikMode(mode) {
+    grafikMode = mode;
+    document.getElementById("gmMinggu").classList.toggle("active", mode === "minggu");
+    document.getElementById("gmBulan").classList.toggle("active", mode === "bulan");
+    document.getElementById("gmKustom").classList.toggle("active", mode === "kustom");
+
+    document.getElementById("wrapPilihBulan").style.display = mode === "bulan" ? "block" : "none";
+    document.getElementById("wrapPilihKustom").style.display = mode === "kustom" ? "block" : "none";
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (mode === "bulan") {
+      const inp = document.getElementById("pilihBulanGrafik");
+      if (!inp.value) inp.value = todayIso.slice(0, 7);
+    } else if (mode === "kustom") {
+      const mulai = document.getElementById("tglMulaiGrafik");
+      const akhir = document.getElementById("tglAkhirGrafik");
+      if (!mulai.value) mulai.value = todayIso;
+      if (!akhir.value) akhir.value = todayIso;
+    }
+    renderGrafik();
+  }
+
+  function syncTanggalKustom(sumber) {
+    const mulai = document.getElementById("tglMulaiGrafik");
+    const akhir = document.getElementById("tglAkhirGrafik");
+    if (sumber === "mulai" && akhir.value && mulai.value > akhir.value) {
+      akhir.value = mulai.value;
+    }
+    renderGrafik();
+  }
+
+  function listTanggalRentang(startIso, endIso) {
+    const dates = [];
+    const cur = new Date(startIso + "T00:00:00");
+    const end = new Date(endIso + "T00:00:00");
+    if (isNaN(cur) || isNaN(end)) return dates;
+    if (cur > end) return listTanggalRentang(endIso, startIso);
+    while (cur <= end) {
+      const y = cur.getFullYear();
+      const m = String(cur.getMonth() + 1).padStart(2, "0");
+      const d = String(cur.getDate()).padStart(2, "0");
+      dates.push(`${y}-${m}-${d}`);
+      cur.setDate(cur.getDate() + 1);
+    }
+    return dates;
+  }
+
   function renderGrafik() {
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     const textCol = isDark ? "#f8fafc" : "#0f172a";
     const gridCol = isDark ? "#334155" : "#e2e8f0";
     const labels = [], dataMasuk = [], dataKeluar = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
-      labels.push(d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
+    let tanggalList = [];
+
+    if (grafikMode === "minggu") {
+      document.getElementById("grafikTitle").textContent = "Grafik Mingguan (7 Hari)";
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        tanggalList.push(`${y}-${m}-${day}`);
+      }
+      labels.push(...tanggalList.map(iso => new Date(iso + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" })));
+    } else if (grafikMode === "bulan") {
+      const inp = document.getElementById("pilihBulanGrafik");
+      if (!inp.value) inp.value = new Date().toISOString().slice(0, 7);
+      const [tahun, bulan] = inp.value.split("-").map(Number);
+      const jmlHari = new Date(tahun, bulan, 0).getDate();
+      const namaBulan = new Date(tahun, bulan - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+      document.getElementById("grafikTitle").textContent = `Grafik ${namaBulan}`;
+      for (let tgl = 1; tgl <= jmlHari; tgl++) {
+        tanggalList.push(`${tahun}-${String(bulan).padStart(2, "0")}-${String(tgl).padStart(2, "0")}`);
+        labels.push(String(tgl));
+      }
+    } else {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const mulai = document.getElementById("tglMulaiGrafik").value || todayIso;
+      const akhir = document.getElementById("tglAkhirGrafik").value || mulai;
+      tanggalList = listTanggalRentang(mulai, akhir);
+      document.getElementById("grafikTitle").textContent = mulai === akhir
+        ? `Grafik Tanggal ${mulai}`
+        : `Grafik ${mulai} s/d ${akhir}`;
+      labels.push(...tanggalList.map(iso => new Date(iso + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" })));
+    }
+
+    tanggalList.forEach(iso => {
       dataMasuk.push(
         dbKas
           .filter(k => k.jenis === "masuk" && k.created_at.slice(0, 10) === iso)
@@ -1150,7 +1255,8 @@
           .filter(k => k.jenis === "keluar" && k.kategori !== "Batal Transaksi" && k.created_at.slice(0, 10) === iso)
           .reduce((s, x) => s + Number(x.nominal), 0)
       );
-    }
+    });
+
     const ctx = document.getElementById("grafikKas").getContext("2d");
     if (chartInstance) chartInstance.destroy();
     chartInstance = new Chart(ctx, {
@@ -1158,15 +1264,15 @@
       data: {
         labels,
         datasets: [
-          { label: "Uang Masuk", data: dataMasuk, backgroundColor: "#16a34a", borderRadius: 6 },
-          { label: "Belanja", data: dataKeluar, backgroundColor: "#dc2626", borderRadius: 6 }
+          { label: "Uang Masuk", data: dataMasuk, backgroundColor: "#16a34a", borderRadius: 4 },
+          { label: "Belanja", data: dataKeluar, backgroundColor: "#dc2626", borderRadius: 4 }
         ]
       },
       options: {
         responsive: true,
         plugins: { legend: { labels: { color: textCol, font: { size: 13, weight: "bold" } } } },
         scales: {
-          x: { ticks: { color: textCol }, grid: { display: false } },
+          x: { ticks: { color: textCol, maxRotation: 0, autoSkip: true }, grid: { display: false } },
           y: { ticks: { color: textCol }, grid: { color: gridCol } }
         }
       }
