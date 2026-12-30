@@ -185,6 +185,31 @@
       background: var(--success); color: #fff; font-weight: 800; font-size: 15px;
       padding: 10px 20px; border-radius: 999px; display: none; z-index: 50; box-shadow: var(--shadow);
     }
+    /* Custom Modal Konfirmasi */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px); display: none; align-items: center;
+      justify-content: center; z-index: 100; padding: 20px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 22px 20px; width: 100%; max-width: 340px;
+      text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+      animation: popIn 0.16s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal-icon {
+      width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%;
+      background: rgba(220,38,38,0.14); color: var(--danger);
+      display: flex; align-items: center; justify-content: center; font-size: 26px;
+    }
+    .modal-title { font-size: 18px; font-weight: 800; margin: 0 0 6px; color: var(--text); }
+    .modal-msg { font-size: 14px; color: var(--muted); margin: 0 0 18px; line-height: 1.45; }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   </style>
 </head>
 <body>
@@ -458,6 +483,17 @@
 </main>
 
 <div id="toast"></div>
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal-box">
+    <div class="modal-icon">🗑️</div>
+    <h3 class="modal-title" id="confirmTitle">Hapus Data?</h3>
+    <p class="modal-msg" id="confirmMsg">Data yang dihapus tidak bisa dikembalikan.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="tutupConfirm(false)">Batal</button>
+      <button class="btn btn-danger" style="background:var(--danger); color:#fff; border:none;" onclick="tutupConfirm(true)">Ya, Hapus</button>
+    </div>
+  </div>
+</div>
 
 <nav class="bottom-nav">
   <button class="nav-btn active" onclick="openTab('kasir', this)"><span class="ico">☕</span>Kasir</button>
@@ -496,6 +532,18 @@
     t.style.display = "block";
     setTimeout(() => t.style.display = "none", 2200);
   }
+
+  let _confirmResolve = null;
+function tanyaHapus(judul, pesan) {
+  document.getElementById("confirmTitle").textContent = judul;
+  document.getElementById("confirmMsg").textContent = pesan;
+  document.getElementById("confirmModal").classList.add("show");
+  return new Promise((resolve) => { _confirmResolve = resolve; });
+}
+function tutupConfirm(ok) {
+  document.getElementById("confirmModal").classList.remove("show");
+  if (_confirmResolve) { _confirmResolve(ok); _confirmResolve = null; }
+}
 
   function applyTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
@@ -786,9 +834,58 @@
     `).join("") || `<div style="color:var(--muted);">Belum ada bahan/kemasan.</div>`;
   }
 
-  async function hapusBahan(id) {
-    if (!confirm("Hapus bahan ini?")) return;
+async function hapusBahan(id) {
+    const ok = await tanyaHapus("Hapus Bahan?", "Bahan atau kemasan ini akan dihapus dari daftar.");
+    if (!ok) return;
     await sb.from("bahan_racikan").delete().eq("id", id);
+    showToast("Bahan dihapus!");
+    loadAll();
+  }
+
+  async function hapusProduk(id) {
+    const ok = await tanyaHapus("Hapus Menu?", "Menu ini akan dihapus permanen dari Kasir & daftar Produk.");
+    if (!ok) return;
+    await sb.from("produk").delete().eq("id", id);
+    showToast("Menu dihapus!");
+    loadAll();
+  }
+
+  async function hapusTransaksi(id) {
+    const t = dbTransaksi.find(x => x.id === id);
+    if (!t) return;
+    const ok = await tanyaHapus("Hapus Transaksi?", `Transaksi ${rupiah(t.total_omzet)} akan dihapus. Stok & saldo kas otomatis dikembalikan.`);
+    if (!ok) return;
+
+    // 1. Kembalikan stok produk (dan bahan jika kategori Seduh)
+    if (Array.isArray(t.items)) {
+      for (const item of t.items) {
+        const p = dbProduk.find(x => x.id === item.id);
+        if (p) {
+          await sb.from("produk").update({ stok: Number(p.stok) + Number(item.qty) }).eq("id", p.id);
+          if (p.tipe === "racikan" && Array.isArray(p.resep)) {
+            for (const r of p.resep) {
+              const b = dbBahan.find(x => x.id === r.id);
+              if (b) await sb.from("bahan_racikan").update({ stok: Number(b.stok) + Number(item.qty) }).eq("id", b.id);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Catat pengembalian kas jika transaksi sudah lunas (agar saldo akurat)
+    if (t.status === "lunas") {
+      await sb.from("arus_kas").insert({
+        jenis: "keluar",
+        kategori: "Batal Transaksi",
+        nominal: t.total_omzet,
+        catatan: "Hapus transaksi salah input",
+        input_oleh: getPetugas()
+      });
+    }
+
+    // 3. Hapus transaksi dari database
+    await sb.from("transaksi").delete().eq("id", id);
+    showToast("Transaksi dihapus & stok kembali!");
     loadAll();
   }
 
