@@ -185,6 +185,7 @@
       background: var(--success); color: #fff; font-weight: 800; font-size: 15px;
       padding: 10px 20px; border-radius: 999px; display: none; z-index: 50; box-shadow: var(--shadow);
     }
+
     /* Custom Modal Konfirmasi */
     .modal-overlay {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
@@ -362,7 +363,7 @@
 
         <div id="boxResepRacikan" style="display:none; background:var(--surface-2); padding:12px; border-radius:12px; border:2px solid var(--border); margin-top:10px;">
           <div style="font-size:14px; font-weight:800; color:var(--warning); margin-bottom:6px;">
-            Centang Bahan & Kemasan (opsional — Cup, Tutup, Es, Kopi/Mi):
+            Centang Bahan & Kemasan (opsional — Cup, Tutup, Sedotan, Es):
           </div>
           <div id="daftarCheckboxBahan"></div>
           <div style="margin-top:8px; font-size:14px;">
@@ -390,10 +391,10 @@
       <div class="card">
         <div class="card-title">Tambah Bahan / Kemasan</div>
         <p style="font-size:13px; color:var(--muted); margin-top:0;">
-          Isi harga per pack & isinya. Aplikasi otomatis hitung modal per 1 cup/pcs.
+          Isi harga per pack & isinya. Aplikasi otomatis hitung modal per 1 pcs.
         </p>
         <label>Nama Bahan / Kemasan</label>
-        <input type="text" id="bNama" placeholder="Contoh: Cup 16oz / Tutup / Sedotan / Kopi" />
+        <input type="text" id="bNama" placeholder="Contoh: Cup 16oz / Tutup / Sedotan / Es" />
         <div class="grid-2">
           <div>
             <label>Harga 1 Pack (Rp)</label>
@@ -483,6 +484,7 @@
 </main>
 
 <div id="toast"></div>
+
 <div class="modal-overlay" id="confirmModal">
   <div class="modal-box">
     <div class="modal-icon">🗑️</div>
@@ -534,16 +536,16 @@
   }
 
   let _confirmResolve = null;
-function tanyaHapus(judul, pesan) {
-  document.getElementById("confirmTitle").textContent = judul;
-  document.getElementById("confirmMsg").textContent = pesan;
-  document.getElementById("confirmModal").classList.add("show");
-  return new Promise((resolve) => { _confirmResolve = resolve; });
-}
-function tutupConfirm(ok) {
-  document.getElementById("confirmModal").classList.remove("show");
-  if (_confirmResolve) { _confirmResolve(ok); _confirmResolve = null; }
-}
+  function tanyaHapus(judul, pesan) {
+    document.getElementById("confirmTitle").textContent = judul;
+    document.getElementById("confirmMsg").textContent = pesan;
+    document.getElementById("confirmModal").classList.add("show");
+    return new Promise((resolve) => { _confirmResolve = resolve; });
+  }
+  function tutupConfirm(ok) {
+    document.getElementById("confirmModal").classList.remove("show");
+    if (_confirmResolve) { _confirmResolve(ok); _confirmResolve = null; }
+  }
 
   function applyTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
@@ -778,8 +780,8 @@ function tutupConfirm(ok) {
       input_oleh: getPetugas()
     });
     if (txRes.error) {
-      alert("Gagal simpan transaksi:\n" + txRes.error.message);
-      return showToast("Gagal simpan transaksi!", true);
+      showToast("Gagal simpan transaksi!", true);
+      return;
     }
 
     if (status === "lunas") {
@@ -810,8 +812,8 @@ function tutupConfirm(ok) {
 
     const res = await sb.from("bahan_racikan").insert({ nama, harga_pack, isi_pack, stok, satuan });
     if (res.error) {
-      alert("Gagal simpan bahan:\n" + res.error.message);
-      return showToast("Gagal simpan bahan!", true);
+      showToast("Gagal simpan bahan!", true);
+      return;
     }
     document.getElementById("bNama").value = "";
     document.getElementById("bHargaPack").value = "";
@@ -834,58 +836,11 @@ function tutupConfirm(ok) {
     `).join("") || `<div style="color:var(--muted);">Belum ada bahan/kemasan.</div>`;
   }
 
-async function hapusBahan(id) {
+  async function hapusBahan(id) {
     const ok = await tanyaHapus("Hapus Bahan?", "Bahan atau kemasan ini akan dihapus dari daftar.");
     if (!ok) return;
     await sb.from("bahan_racikan").delete().eq("id", id);
     showToast("Bahan dihapus!");
-    loadAll();
-  }
-
-  async function hapusProduk(id) {
-    const ok = await tanyaHapus("Hapus Menu?", "Menu ini akan dihapus permanen dari Kasir & daftar Produk.");
-    if (!ok) return;
-    await sb.from("produk").delete().eq("id", id);
-    showToast("Menu dihapus!");
-    loadAll();
-  }
-
-  async function hapusTransaksi(id) {
-    const t = dbTransaksi.find(x => x.id === id);
-    if (!t) return;
-    const ok = await tanyaHapus("Hapus Transaksi?", `Transaksi ${rupiah(t.total_omzet)} akan dihapus. Stok & saldo kas otomatis dikembalikan.`);
-    if (!ok) return;
-
-    // 1. Kembalikan stok produk (dan bahan jika kategori Seduh)
-    if (Array.isArray(t.items)) {
-      for (const item of t.items) {
-        const p = dbProduk.find(x => x.id === item.id);
-        if (p) {
-          await sb.from("produk").update({ stok: Number(p.stok) + Number(item.qty) }).eq("id", p.id);
-          if (p.tipe === "racikan" && Array.isArray(p.resep)) {
-            for (const r of p.resep) {
-              const b = dbBahan.find(x => x.id === r.id);
-              if (b) await sb.from("bahan_racikan").update({ stok: Number(b.stok) + Number(item.qty) }).eq("id", b.id);
-            }
-          }
-        }
-      }
-    }
-
-    // 2. Catat pengembalian kas jika transaksi sudah lunas (agar saldo akurat)
-    if (t.status === "lunas") {
-      await sb.from("arus_kas").insert({
-        jenis: "keluar",
-        kategori: "Batal Transaksi",
-        nominal: t.total_omzet,
-        catatan: "Hapus transaksi salah input",
-        input_oleh: getPetugas()
-      });
-    }
-
-    // 3. Hapus transaksi dari database
-    await sb.from("transaksi").delete().eq("id", id);
-    showToast("Transaksi dihapus & stok kembali!");
     loadAll();
   }
 
@@ -972,9 +927,8 @@ async function hapusBahan(id) {
     }
 
     if (res.error) {
-      console.error("Error simpan produk:", res.error);
-      alert("Gagal menyimpan menu ke Supabase:\n" + res.error.message);
-      return showToast("Gagal simpan menu!", true);
+      showToast("Gagal simpan menu!", true);
+      return;
     }
 
     const savedId = id || (res.data && res.data.id);
@@ -1049,8 +1003,10 @@ async function hapusBahan(id) {
   }
 
   async function hapusProduk(id) {
-    if (!confirm("Hapus menu ini?")) return;
+    const ok = await tanyaHapus("Hapus Menu?", "Menu ini akan dihapus permanen dari Kasir & daftar Produk.");
+    if (!ok) return;
     await sb.from("produk").delete().eq("id", id);
+    showToast("Menu dihapus!");
     loadAll();
   }
 
@@ -1063,12 +1019,20 @@ async function hapusBahan(id) {
 
     const res = await sb.from("arus_kas").insert({ jenis, kategori: jenis === "keluar" ? "Belanja/Kulakan" : "Modal Masuk", nominal, catatan, input_oleh: getPetugas() });
     if (res.error) {
-      alert("Gagal simpan kas:\n" + res.error.message);
-      return showToast("Gagal simpan kas!", true);
+      showToast("Gagal simpan kas!", true);
+      return;
     }
     document.getElementById("kNominal").value = "";
     document.getElementById("kCatatan").value = "";
     showToast("Catatan kas tersimpan!");
+    loadAll();
+  }
+
+  async function hapusKas(id) {
+    const ok = await tanyaHapus("Hapus Catatan Kas?", "Catatan uang masuk/keluar ini akan dihapus permanen dari saldo & grafik.");
+    if (!ok) return;
+    await sb.from("arus_kas").delete().eq("id", id);
+    showToast("Catatan kas dihapus!");
     loadAll();
   }
 
@@ -1085,8 +1049,11 @@ async function hapusBahan(id) {
           <div class="title">${k.kategori} <small style="color:var(--muted);">(${k.input_oleh})</small></div>
           <div class="sub">${k.catatan || "-"} • ${new Date(k.created_at).toLocaleString("id-ID")}</div>
         </div>
-        <div style="font-weight:800; font-size:15px; color:${k.jenis === 'masuk' ? 'var(--success)' : 'var(--danger)'};">
-          ${k.jenis === 'masuk' ? '+' : '-'}${rupiah(k.nominal)}
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="font-weight:800; font-size:15px; color:${k.jenis === 'masuk' ? 'var(--success)' : 'var(--danger)'};">
+            ${k.jenis === 'masuk' ? '+' : '-'}${rupiah(k.nominal)}
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="hapusKas('${k.id}')">Hapus</button>
         </div>
       </div>
     `).join("") || `<div style="color:var(--muted);">Belum ada catatan kas.</div>`;
@@ -1112,10 +1079,12 @@ async function hapusBahan(id) {
             <span class="badge ${t.status === 'bon' ? 'badge-rugi' : 'badge-ok'}">${t.status === 'bon' ? 'BON' : (t.nama_pelanggan || 'LUNAS')}</span>
           </div>
           <div class="sub">Untung: ${rupiah(t.untung_bersih)} • Oleh: ${t.input_oleh}</div>
+        </div>
         <div style="display:flex; gap:6px;">
           ${t.status === 'bon' ? `<button class="btn btn-success btn-sm" onclick="lunasiBon('${t.id}', ${t.total_omzet})">Lunasi</button>` : ''}
           <button class="btn btn-danger btn-sm" onclick="hapusTransaksi('${t.id}')">Hapus</button>
         </div>
+      </div>
     `).join("") || `<div style="color:var(--muted);">Belum ada transaksi.</div>`;
   }
 
@@ -1125,12 +1094,13 @@ async function hapusBahan(id) {
     showToast("Bon dilunasi!");
     loadAll();
   }
+
   async function hapusTransaksi(id) {
     const t = dbTransaksi.find(x => x.id === id);
     if (!t) return;
-    if (!confirm(`Hapus transaksi ${rupiah(t.total_omzet)}? Stok & saldo kas akan dikembalikan.`)) return;
+    const ok = await tanyaHapus("Hapus Transaksi?", `Transaksi ${rupiah(t.total_omzet)} akan dihapus. Stok & saldo kas otomatis dikembalikan.`);
+    if (!ok) return;
 
-    // 1. Kembalikan stok produk (dan bahan jika kategori Seduh)
     if (Array.isArray(t.items)) {
       for (const item of t.items) {
         const p = dbProduk.find(x => x.id === item.id);
@@ -1146,7 +1116,6 @@ async function hapusBahan(id) {
       }
     }
 
-    // 2. Catat pengembalian kas jika transaksi sudah lunas (agar saldo akurat)
     if (t.status === "lunas") {
       await sb.from("arus_kas").insert({
         jenis: "keluar",
@@ -1157,7 +1126,6 @@ async function hapusBahan(id) {
       });
     }
 
-    // 3. Hapus transaksi dari database
     await sb.from("transaksi").delete().eq("id", id);
     showToast("Transaksi dihapus & stok kembali!");
     loadAll();
@@ -1172,7 +1140,7 @@ async function hapusBahan(id) {
       const d = new Date(); d.setDate(d.getDate() - i);
       const iso = d.toISOString().slice(0, 10);
       labels.push(d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
-     dataMasuk.push(
+      dataMasuk.push(
         dbKas
           .filter(k => k.jenis === "masuk" && k.created_at.slice(0, 10) === iso)
           .reduce((s, x) => s + Number(x.nominal), 0)
@@ -1182,6 +1150,7 @@ async function hapusBahan(id) {
           .filter(k => k.jenis === "keluar" && k.kategori !== "Batal Transaksi" && k.created_at.slice(0, 10) === iso)
           .reduce((s, x) => s + Number(x.nominal), 0)
       );
+    }
     const ctx = document.getElementById("grafikKas").getContext("2d");
     if (chartInstance) chartInstance.destroy();
     chartInstance = new Chart(ctx, {
@@ -1219,6 +1188,7 @@ async function hapusBahan(id) {
 
   loadAll();
   setupRealtime();
+
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
